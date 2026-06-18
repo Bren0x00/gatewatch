@@ -1,0 +1,23 @@
+[Unit]
+Description=Gatewatch - IDS e filtro de pacotes dinamico
+Documentation=https://github.com/seu-usuario/gatewatch
+After=network-online.target nftables.service
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=root
+WorkingDirectory=/opt/gatewatch
+ExecStart=/opt/gatewatch/venv/bin/python3 /opt/gatewatch/main.py
+Restart=on-failure
+RestartSec=15
+SyslogIdentifier=gatewatch
+
+# Limites adequados ao Raspberry Pi Zero W
+MemoryMax=256M
+# Reforco minimo de seguranca (mantendo as capacidades de rede necessarias)
+NoNewPrivileges=false
+AmbientCapabilities=CAP_NET_RAW CAP_NET_ADMIN
+
+[Install]
+WantedBy=multi-user.target

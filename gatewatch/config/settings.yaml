@@ -1,0 +1,34 @@
+network:
+  mode: monitor             # monitor (aditivo, preserva o NAT) ou gateway (bridge)
+  monitor_interface: wlan1  # interface escutada no modo monitor (ex.: AP do AR9271)
+  wan_interface: wlan0      # uplink — usado apenas no modo gateway
+  lan_interface: eth0       # LAN — usado apenas no modo gateway
+  bridge_name: br0          # usado apenas no modo gateway
+
+ids:
+  enabled: true
+  promiscuous: true
+  alert_threshold: 100        # SYN: 100*5=500/s | ICMP: 100*2=200/s (pega ataque, ignora navegação)
+  scan_detection:
+    enabled: true
+    port_threshold: 100       # nº de portas distintas em 60s para flaguear varredura
+    time_window: 60
+  interface_override: wlan1   # interface que o IDS escuta no Pi (era en0, do macOS)
+
+packet_filter:
+  default_policy: DROP
+  allow_established: true
+  log_dropped: true
+
+blocklist:
+  auto_update: true
+  update_interval_hours: 6
+  sources:
+    - https://raw.githubusercontent.com/firehol/blocklist-ipsets/master/firehol_level1.netset
+    - https://raw.githubusercontent.com/stamparm/ipsum/master/ipsum.txt
+  local_blocklist: data/blocked_ips.txt
+
+logging:
+  level: INFO
+  file: data/gatewatch.log
+  max_size_mb: 50

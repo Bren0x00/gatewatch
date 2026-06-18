@@ -1,0 +1,390 @@
+
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Gatewatch dashboard</title>
+    <style>
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+        :root {
+            --bg: #0a0e1a; --bg2: #111827; --bg3: #1a2235;
+            --border: #1e2d40; --accent: #00d4ff; --green: #00ff88;
+            --red: #ff4757; --yellow: #ffa502; --purple: #a855f7;
+            --text: #e2e8f0; --muted: #64748b; --font: 'Courier New', monospace;
+        }
+        body { background: var(--bg); color: var(--text); font-family: var(--font); min-height: 100vh; }
+        header { background: var(--bg2); border-bottom: 1px solid var(--border); padding: 16px 24px; display: flex; align-items: center; justify-content: space-between; }
+        .logo { display: flex; align-items: center; gap: 12px; font-size: 1.2rem; font-weight: bold; color: var(--accent); letter-spacing: 2px; }
+        .status-bar { display: flex; align-items: center; gap: 20px; font-size: 0.75rem; color: var(--muted); }
+        .dot { width: 8px; height: 8px; border-radius: 50%; background: var(--green); box-shadow: 0 0 8px var(--green); animation: pulse 2s infinite; display: inline-block; margin-right: 6px; }
+        @keyframes pulse { 0%,100%{opacity:1} 50%{opacity:.4} }
+        .container { max-width: 1400px; margin: 0 auto; padding: 24px; }
+        .stats-grid { display: grid; grid-template-columns: repeat(auto-fit,minmax(180px,1fr)); gap: 16px; margin-bottom: 24px; }
+        .stat { background: var(--bg2); border: 1px solid var(--border); border-radius: 8px; padding: 18px 20px; position: relative; overflow: hidden; }
+        .stat::before { content:''; position:absolute; top:0; left:0; width:3px; height:100%; }
+        .stat.blue::before   { background: var(--accent); }
+        .stat.red::before    { background: var(--red); }
+        .stat.purple::before { background: var(--purple); }
+        .stat.yellow::before { background: var(--yellow); }
+        .stat.green::before  { background: var(--green); }
+        .stat-label { font-size: .7rem; color: var(--muted); text-transform: uppercase; letter-spacing: 1px; margin-bottom: 6px; }
+        .stat-value { font-size: 1.8rem; font-weight: bold; }
+        .stat.blue   .stat-value { color: var(--accent); }
+        .stat.red    .stat-value { color: var(--red); }
+        .stat.purple .stat-value { color: var(--purple); }
+        .stat.yellow .stat-value { color: var(--yellow); }
+        .stat.green  .stat-value { color: var(--green); }
+        .grid { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
+        @media(max-width:900px){ .grid { grid-template-columns: 1fr; } }
+        .panel { background: var(--bg2); border: 1px solid var(--border); border-radius: 8px; overflow: hidden; }
+        .panel-head { padding: 12px 18px; border-bottom: 1px solid var(--border); display: flex; align-items: center; justify-content: space-between; }
+        .panel-title { font-size: .78rem; text-transform: uppercase; letter-spacing: 1px; color: var(--accent); }
+        .panel-body { padding: 16px; max-height: 400px; overflow-y: auto; }
+        .panel-body::-webkit-scrollbar { width: 4px; }
+        .panel-body::-webkit-scrollbar-thumb { background: var(--border); border-radius: 2px; }
+        /* alertas */
+        .alert-row { display: flex; align-items: flex-start; gap: 10px; padding: 9px 0; border-bottom: 1px solid var(--border); animation: fadeIn .3s; }
+        .alert-row:last-child { border-bottom: none; }
+        @keyframes fadeIn { from{opacity:0;transform:translateX(-8px)} to{opacity:1;transform:none} }
+        .badge { font-size: .62rem; padding: 3px 8px; border-radius: 4px; font-weight: bold; white-space: nowrap; flex-shrink: 0; }
+        .badge-PORT_SCAN    { background:rgba(168,85,247,.2);  color:var(--purple); border:1px solid var(--purple); }
+        .badge-SYN_FLOOD    { background:rgba(255,71,87,.2);   color:var(--red);    border:1px solid var(--red); }
+        .badge-ICMP_FLOOD   { background:rgba(255,165,2,.2);   color:var(--yellow); border:1px solid var(--yellow); }
+        .badge-MANUAL_BLOCK { background:rgba(0,212,255,.2);   color:var(--accent); border:1px solid var(--accent); }
+        .badge-UNBLOCK      { background:rgba(0,255,136,.2);   color:var(--green);  border:1px solid var(--green); }
+        .alert-info { flex:1; }
+        .alert-ip     { font-size:.84rem; font-weight:bold; }
+        .alert-detail { font-size:.7rem;  color:var(--muted); margin-top:2px; }
+        .alert-time   { font-size:.7rem;  color:var(--muted); flex-shrink:0; }
+        /* tabela bloqueados */
+        table { width:100%; border-collapse:collapse; font-size:.8rem; }
+        th { text-align:left; padding:8px 10px; color:var(--muted); font-size:.68rem; text-transform:uppercase; letter-spacing:1px; border-bottom:1px solid var(--border); }
+        td { padding:9px 10px; border-bottom:1px solid var(--border); vertical-align:middle; }
+        tr:last-child td { border-bottom:none; }
+        tr:hover td { background:var(--bg3); }
+        tr.removing { opacity:0; transform:translateX(20px); transition:all .3s; }
+        .ip-cell { font-weight:bold; font-family:var(--font); color:var(--text); }
+        .tag { display:inline-block; font-size:.62rem; padding:2px 8px; border-radius:4px; }
+        .tag-manual    { background:rgba(0,212,255,.1);  color:var(--accent); border:1px solid rgba(0,212,255,.3); }
+        .tag-ids       { background:rgba(255,71,87,.1);  color:var(--red);    border:1px solid rgba(255,71,87,.3); }
+        .tag-blocklist { background:rgba(168,85,247,.1); color:var(--purple); border:1px solid rgba(168,85,247,.3); }
+        .ts { color:var(--muted); font-size:.7rem; }
+        /* form bloqueio */
+        .block-form { display:flex; gap:8px; }
+        .block-input { flex:1; background:var(--bg3); border:1px solid var(--border); border-radius:4px; padding:9px 12px; color:var(--text); font-family:var(--font); font-size:.84rem; outline:none; transition:border .2s; }
+        .block-input:focus { border-color:var(--accent); }
+        .block-input::placeholder { color:var(--muted); }
+        /* botões */
+        .btn { padding:8px 16px; border-radius:4px; cursor:pointer; font-family:var(--font); font-size:.78rem; transition:all .2s; border:1px solid; }
+        .btn:disabled { opacity:.4; cursor:not-allowed; }
+        .btn-primary   { background:rgba(0,212,255,.1);  border-color:var(--accent); color:var(--accent); }
+        .btn-primary:hover:not(:disabled) { background:rgba(0,212,255,.25); }
+        .btn-danger    { background:rgba(255,71,87,.1);   border-color:var(--red);    color:var(--red); }
+        .btn-danger:hover:not(:disabled)  { background:rgba(255,71,87,.25); }
+        .btn-ghost     { background:transparent; border-color:var(--border); color:var(--muted); font-size:.72rem; padding:5px 12px; }
+        .btn-ghost:hover { border-color:var(--accent); color:var(--accent); }
+        /* gráfico */
+        .chart-row { display:flex; align-items:center; gap:12px; margin-bottom:14px; }
+        .chart-lbl  { font-size:.72rem; color:var(--muted); width:90px; flex-shrink:0; }
+        .chart-bg   { flex:1; height:8px; background:var(--bg3); border-radius:4px; overflow:hidden; }
+        .chart-fill { height:100%; border-radius:4px; transition:width .6s; }
+        .chart-num  { font-size:.72rem; width:30px; text-align:right; flex-shrink:0; }
+        /* misc */
+        .empty { text-align:center; color:var(--muted); font-size:.8rem; padding:40px 0; }
+        #toast { position:fixed; bottom:24px; right:24px; background:var(--bg3); border:1px solid var(--border); border-radius:8px; padding:11px 18px; font-size:.8rem; opacity:0; transform:translateY(8px); transition:all .3s; z-index:999; pointer-events:none; }
+        #toast.show   { opacity:1; transform:none; }
+        #toast.ok     { border-color:var(--green); }
+        #toast.err    { border-color:var(--red); }
+    </style>
+</head>
+<body>
+
+<header>
+    <div class="logo">Gatewatch v1.0</div>
+    <div class="status-bar">
+        <span><span class="dot"></span>ATIVO</span>
+        <span>UPTIME <span id="uptime" style="color:var(--text)">00:00:00</span></span>
+        <span>BLOQUEADOS <span id="h-blocked" style="color:var(--red)">0</span></span>
+    </div>
+</header>
+
+<div class="container">
+
+    <div class="stats-grid">
+        <div class="stat blue">  <div class="stat-label">Alertas</div>   <div class="stat-value" id="s-alerts">0</div></div>
+        <div class="stat red">   <div class="stat-label">Bloqueados</div><div class="stat-value" id="s-blocked">0</div></div>
+        <div class="stat purple"><div class="stat-label">Port Scan</div> <div class="stat-value" id="s-scan">0</div></div>
+        <div class="stat yellow"><div class="stat-label">SYN Flood</div> <div class="stat-value" id="s-syn">0</div></div>
+        <div class="stat green"> <div class="stat-label">ICMP Flood</div><div class="stat-value" id="s-icmp">0</div></div>
+    </div>
+
+    <div class="grid">
+
+        <!-- Alertas -->
+        <div class="panel">
+            <div class="panel-head">
+                <span class="panel-title">Alertas em Tempo Real</span>
+                <span id="alert-count" style="font-size:.72rem;color:var(--muted)">0 eventos</span>
+            </div>
+            <div class="panel-body" id="alerts-list">
+                <div class="empty">Aguardando eventos...</div>
+            </div>
+        </div>
+
+        <!-- Bloquear IP -->
+        <div class="panel">
+            <div class="panel-head">
+                <span class="panel-title"> Bloquear IP</span>
+            </div>
+            <div class="panel-body">
+                <div class="block-form">
+                    <input class="block-input" id="ip-input" type="text"
+                        placeholder="Ex: 192.168.1.100"
+                        onkeydown="if(event.key==='Enter') doBlock()"/>
+                    <button class="btn btn-primary" id="btn-block" onclick="doBlock()">BLOQUEAR</button>
+                </div>
+            </div>
+        </div>
+
+        <!-- Gráfico -->
+        <div class="panel">
+            <div class="panel-head"><span class="panel-title">Distribuição</span></div>
+            <div class="panel-body">
+                <div class="chart-row">
+                    <span class="chart-lbl">Port Scan</span>
+                    <div class="chart-bg"><div class="chart-fill" id="b-scan" style="width:0%;background:var(--purple)"></div></div>
+                    <span class="chart-num" id="n-scan">0</span>
+                </div>
+                <div class="chart-row">
+                    <span class="chart-lbl">SYN Flood</span>
+                    <div class="chart-bg"><div class="chart-fill" id="b-syn" style="width:0%;background:var(--red)"></div></div>
+                    <span class="chart-num" id="n-syn">0</span>
+                </div>
+                <div class="chart-row">
+                    <span class="chart-lbl">ICMP Flood</span>
+                    <div class="chart-bg"><div class="chart-fill" id="b-icmp" style="width:0%;background:var(--yellow)"></div></div>
+                    <span class="chart-num" id="n-icmp">0</span>
+                </div>
+            </div>
+        </div>
+
+        <!-- IPs Bloqueados -->
+        <div class="panel">
+            <div class="panel-head">
+                <span class="panel-title"> IPs Bloqueados</span>
+                <button class="btn btn-ghost" onclick="loadBlocked()">↺ Atualizar</button>
+            </div>
+            <div class="panel-body" id="blocked-body">
+                <div class="empty">Nenhum IP bloqueado</div>
+            </div>
+        </div>
+
+    </div>
+</div>
+
+<div id="toast"></div>
+
+<script>
+"use strict";
+
+let alertCount = 0;
+
+// Server Sent Events
+const es = new EventSource("/api/stream");
+es.onmessage = e => {
+    const ev = JSON.parse(e.data);
+    if (ev.type === "heartbeat") return;
+    addAlert(ev);
+    loadStats();
+    loadBlocked();   // atualiza tabela a cada evento
+};
+
+// Alertas
+function addAlert(ev) {
+    alertCount++;
+    document.getElementById("alert-count").textContent = alertCount + " eventos";
+    const list  = document.getElementById("alerts-list");
+    const empty = list.querySelector(".empty");
+    if (empty) empty.remove();
+
+    const row = document.createElement("div");
+    row.className = "alert-row";
+    row.innerHTML = `
+        <span class="badge badge-${ev.type}">${ev.type.replace(/_/g," ")}</span>
+        <div class="alert-info">
+            <div class="alert-ip">${ev.data?.ip || "—"}</div>
+            <div class="alert-detail">${ev.data?.detail || ""}</div>
+        </div>
+        <span class="alert-time">${ev.timestamp}</span>`;
+    list.insertBefore(row, list.firstChild);
+    while (list.children.length > 50) list.removeChild(list.lastChild);
+}
+
+// Status
+async function loadStats() {
+    try {
+        const d = await fetchJSON("/api/stats");
+        document.getElementById("s-alerts").textContent  = d.total_alerts;
+        document.getElementById("s-blocked").textContent = d.total_blocked;
+        document.getElementById("s-scan").textContent    = d.port_scans;
+        document.getElementById("s-syn").textContent     = d.syn_floods;
+        document.getElementById("s-icmp").textContent    = d.icmp_floods;
+        document.getElementById("uptime").textContent    = d.uptime;
+        document.getElementById("h-blocked").textContent = d.total_blocked;
+        const tot = (d.port_scans + d.syn_floods + d.icmp_floods) || 1;
+        setBar("b-scan","n-scan", d.port_scans,  tot);
+        setBar("b-syn", "n-syn",  d.syn_floods,  tot);
+        setBar("b-icmp","n-icmp", d.icmp_floods, tot);
+    } catch(e) { console.error(e); }
+}
+
+function setBar(barId, numId, val, tot) {
+    document.getElementById(barId).style.width = (val/tot*100).toFixed(1)+"%";
+    document.getElementById(numId).textContent = val;
+}
+
+// Tabela de Bloqueio
+async function loadBlocked() {
+    try {
+        const list = await fetchJSON("/api/blocked");
+        const body = document.getElementById("blocked-body");
+
+        if (!list.length) {
+            body.innerHTML = '<div class="empty">Nenhum IP bloqueado</div>';
+            return;
+        }
+
+        // Constrói tabela
+        let rows = list.map(item => {
+            const tagClass = item.reason.toLowerCase().includes("ids")     ? "tag-ids"
+                           : item.reason.toLowerCase().includes("manual")  ? "tag-manual"
+                           : "tag-blocklist";
+            const rowId = "r-" + item.ip.replace(/\./g,"_");
+            return `
+            <tr id="${rowId}">
+                <td><span class="ip-cell">${item.ip}</span></td>
+                <td><span class="tag ${tagClass}">${item.reason}</span></td>
+                <td><span class="ts">${item.timestamp}</span></td>
+                <td>
+                    <button class="btn btn-danger"
+                        style="padding:4px 10px;font-size:.7rem"
+                        onclick="doUnblock('${item.ip}', this)">
+                        DESBLOQUEAR
+                    </button>
+                </td>
+            </tr>`;
+        }).join("");
+
+        body.innerHTML = `
+            <table>
+                <thead>
+                    <tr>
+                        <th>IP</th>
+                        <th>Motivo</th>
+                        <th>Data</th>
+                        <th></th>
+                    </tr>
+                </thead>
+                <tbody>${rows}</tbody>
+            </table>`;
+    } catch(e) { console.error(e); }
+}
+
+// Bloquear
+async function doBlock() {
+    const input = document.getElementById("ip-input");
+    const btn   = document.getElementById("btn-block");
+    const ip    = input.value.trim();
+
+    if (!ip) { toast(" Digite um IP", "err"); return; }
+    if (!/^(\d{1,3}\.){3}\d{1,3}$/.test(ip)) {
+        toast(" IP inválido. Ex: 192.168.1.1", "err");
+        return;
+    }
+
+    btn.disabled    = true;
+    btn.textContent = "...";
+
+    try {
+        const d = await postJSON("/api/block", {ip});
+        if (d.success) {
+            toast(` ${ip} bloqueado!`, "ok");
+            input.value = "";
+            await loadBlocked();
+            await loadStats();
+        } else {
+            toast(` ${d.error}`, "err");
+        }
+    } catch(e) { toast(" Erro de conexão", "err"); }
+    finally {
+        btn.disabled    = false;
+        btn.textContent = "BLOQUEAR";
+    }
+}
+
+// Desbloquear
+async function doUnblock(ip, btn) {
+    btn.disabled    = true;
+    btn.textContent = "...";
+
+    // Animação imediata
+    const rowId = "r-" + ip.replace(/\./g,"_");
+    const row   = document.getElementById(rowId);
+    if (row) row.classList.add("removing");
+
+    try {
+        const d = await postJSON("/api/unblock", {ip});
+        if (d.success) {
+            toast(` ${ip} desbloqueado!`, "ok");
+            setTimeout(async () => {
+                await loadBlocked();
+                await loadStats();
+            }, 300);
+        } else {
+            toast(` ${d.error}`, "err");
+            if (row) row.classList.remove("removing");
+            btn.disabled    = false;
+            btn.textContent = "DESBLOQUEAR";
+        }
+    } catch(e) {
+        toast(" Erro de conexão", "err");
+        if (row) row.classList.remove("removing");
+        btn.disabled    = false;
+        btn.textContent = "DESBLOQUEAR";
+    }
+}
+
+// ── Helpers ───────────────────────────────────────────
+async function fetchJSON(url) {
+    const r = await fetch(url);
+    if (!r.ok) throw new Error(r.status);
+    return r.json();
+}
+
+async function postJSON(url, body) {
+    const r = await fetch(url, {
+        method:  "POST",
+        headers: {"Content-Type":"application/json"},
+        body:    JSON.stringify(body)
+    });
+    if (!r.ok) throw new Error(r.status);
+    return r.json();
+}
+
+function toast(msg, type="") {
+    const el = document.getElementById("toast");
+    el.textContent = msg;
+    el.className   = "show " + type;
+    clearTimeout(toast._t);
+    toast._t = setTimeout(() => el.className = "", 3000);
+}
+
+// ── Init ──────────────────────────────────────────────
+loadStats();
+loadBlocked();
+setInterval(loadStats,   5000);
+setInterval(loadBlocked, 10000);
+</script>
+</body>
+</html>
